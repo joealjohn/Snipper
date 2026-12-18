@@ -291,15 +291,17 @@ impl State<'_> {
             unsafe {
                 let _ = BitBlt(dc, r.left, r.top, width(&r), height(&r), Some(self.full.dc), r.left, r.top, SRCCOPY);
             }
-            let color = if self.opt.mode == Mode::Record { RED } else { 0xFFFFFF };
-            let t = s(2.0).max(1);
-            for e in [
-                rect(r.left, r.top, width(&r), t),
-                rect(r.left, r.bottom - t, width(&r), t),
-                rect(r.left, r.top, t, height(&r)),
-                rect(r.right - t, r.top, t, height(&r)),
-            ] {
-                fill(dc, &e, color);
+            // Screenshots need no outline: the dimmed surroundings already show the area.
+            if self.opt.mode == Mode::Record {
+                let t = s(2.0).max(1);
+                for e in [
+                    rect(r.left, r.top, width(&r), t),
+                    rect(r.left, r.bottom - t, width(&r), t),
+                    rect(r.left, r.top, t, height(&r)),
+                    rect(r.right - t, r.top, t, height(&r)),
+                ] {
+                    fill(dc, &e, RED);
+                }
             }
             let label = format!("{} × {}", width(&r), height(&r));
             let (w, h) = (text_width(self.fonts.text, &label) + s(16.0), s(24.0));
