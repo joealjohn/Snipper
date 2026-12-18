@@ -1,0 +1,62 @@
+# Publishes a GitHub release whenever a version tag (v1.2.3) is pushed: tests
+# and builds Snipper on Windows, then uploads the installer, the licence and
+# SHA256SUMS.txt with that version's section of CHANGELOG.md as the notes.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        run: |
+          $ErrorActionPreference = "Continue"
+          rustup update stable --no-self-update
+          rustup default stable
+          rustc --version
+          if ($LASTEXITCODE) { throw "no Rust toolchain" }
+
+      - name: Check version and write notes
+        run: |
+          $ver = $env:TAG.TrimStart('v')
+          foreach ($f in "Cargo.toml", "installer\Cargo.toml") {
+            $have = (Select-String -Path $f -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+            if ($have -ne $ver) { throw "Tag $env:TAG does not match $f version $have" }
+          }
+          $m = [regex]::Match((Get-Content CHANGELOG.md -Raw), "(?ms)^## \[" + [regex]::Escape($ver) + "\][^\n]*\n(.*?)(?=^## \[|\z)")
+          if (-not $m.Success) { throw "CHANGELOG.md has no section for $ver" }
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP\notes.md", $m.Groups[1].Value.Trim())
+
+      - name: Test
+        run: |
+          $ErrorActionPreference = "Continue"
+          cargo test --locked -p snipper --bins
+          if ($LASTEXITCODE) { throw "tests failed" }
+
+      - name: Build
+        run: |
+          $ErrorActionPreference = "Continue"
+          .\build.ps1
+
+      - name: Publish
+        run: |
+          Copy-Item LICENSE dist\LICENSE.txt
+          $lines = foreach ($f in "SnipperSetup.exe", "LICENSE.txt") { "$((Get-FileHash "dist\$f" -Algorithm SHA256).Hash.ToLower())  $f" }
+          [IO.File]::WriteAllText("$PWD\dist\SHA256SUMS.txt", ($lines -join "`n") + "`n")
+          $ErrorActionPreference = "Continue"
+          gh release create $env:TAG dist\SnipperSetup.exe dist\LICENSE.txt dist\SHA256SUMS.txt --title "Snipper $($env:TAG.TrimStart('v'))" --notes-file "$env:RUNNER_TEMP\notes.md" --verify-tag
+          if ($LASTEXITCODE) { throw "publish failed" }
