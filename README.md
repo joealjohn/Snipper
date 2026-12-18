@@ -129,3 +129,7 @@ cargo test
 - [windows-rs](https://github.com/microsoft/windows-rs): Rust bindings for every Windows API used here.
 - [embed-resource](https://github.com/nabijaczleweli/rust-embed-resource): puts the icons and manifest into the exe.
 - [logo-design-skill](https://github.com/kaankiziltug/logo-design-skill): the process behind the Cut S logo.
+
+## Licence
+
+Snipper is released under the [MIT Licence](LICENSE).

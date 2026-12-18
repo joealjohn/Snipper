@@ -5,6 +5,7 @@ members = ["installer"]
 name = "snipper"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 description = "Lightweight native Windows screenshot and screen recording tool"
 
 [dependencies.windows]
